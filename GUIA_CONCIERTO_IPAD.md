@@ -30,15 +30,16 @@ Abrí la Terminal en tu Mac con dos pestañas (`Cmd + T` para la segunda):
 - **Pestaña 2 (Estación midiControl):**
   ```bash
   cd /Users/byron/Documents/tecladosXen/midiControl
-  npm start
+  npm run start:lan
   ```
+  *(Importante: `npm run start:lan` —equivalente a `node start.js --lan`— abre el servidor fuera de `127.0.0.1` y autoriza automáticamente la IP USB `192.168.2.1` y el puerto `8080` de los Teclados Wilson).*
 
 ### Paso 4: Abrir las pantallas
 1. **En la Mac:** Abrí Safari y entrá a:
    👉 `http://localhost:3000` (MIDI & OSC Console).
 2. **En el iPad:** Abrí Safari y entrá a la IP directa del cable:
    👉 **`http://192.168.2.1:8080/index.html`**
-3. En el panel de **OSC Connection** del teclado, dejá **Target IP** en `127.0.0.1` (la Mac se reenvía el OSC a sí misma) y ¡a tocar!
+3. En el panel de **OSC Connection** del teclado, verificá que ambos LEDs queden en verde, marcá **Enable OSC**, dejá **Target IP** en `127.0.0.1` (la Mac se reenvía el OSC a sí misma) y ¡a tocar!
 
 ---
 
@@ -68,7 +69,7 @@ Abrí la Terminal en tu Mac en dos pestañas separadas:
   cd /Users/byron/Documents/tecladosXen/midiControl
   npm start -- --host=::
   ```
-  *(Crucial: El parámetro `--host=::` le ordena al servidor WebSocket escuchar en todas las interfaces de cable IPv6 del iPad).*
+  *(Crucial: `--host=::` le ordena al servidor escuchar en las interfaces de cable IPv6 del iPad y habilita automáticamente los orígenes `.local` de tu Mac en el puerto `8080`).*
 
 ### Paso 3: Abrir las pantallas y tocar en vivo
 1. **En la Mac:** Abrí Safari y entrá a:
@@ -89,5 +90,7 @@ Abrí la Terminal en tu Mac en dos pestañas separadas:
 
 - **¿Por qué en el iPad uso Pestaña Privada en el Escenario 2?**
   Las versiones modernas de Safari intentan autocompletar con `https://` (cifrado). Como Python es un servidor local simple (HTTP sin candado), el intento de HTTPS generaría un error `400 Bad Request`. La pestaña privada garantiza que Safari respete `http://` plano.
+- **¿Por qué necesito `npm run start:lan` (o `--host=::`) en `midiControl`?**
+  Por seguridad, `npm start` por defecto inicia aislado en `127.0.0.1` (solo acepta conexiones de la propia Mac). Al usar `npm run start:lan` (Escenario 1) o `npm start -- --host=::` (Escenario 2 offline IPv6), `midiControl` se abre al cable del iPad y autoriza automáticamente las IPs locales de tu Mac y su nombre `.local` Bonjour en el puerto `8080`. Solo necesitarías `--allow-origin=...` (o `ALLOWED_ORIGINS`) si usaras un dominio personalizado externo.
 - **¿Por qué el Target IP siempre es 127.0.0.1?**
   Porque el iPad le entrega las notas al servidor `midiControl` en tu Mac, y luego es la propia Mac la que le despacha el OSC internamente a SuperCollider o tu DAW dentro de la misma máquina.
