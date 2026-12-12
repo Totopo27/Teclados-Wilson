@@ -86,6 +86,18 @@ Abrí la Terminal en tu Mac en dos pestañas separadas:
 
 ---
 
+## Opcional: Abrir los Teclados Wilson en el navegador de la Mac
+Si querés probar o tocar los teclados directamente desde Safari o Chrome en tu computadora (junto con el iPad, o sin usar el iPad):
+
+1. Asegurate de tener corriendo los dos servidores en Terminal:
+   - **Pestaña 1 (`hexgrid-workspace`):** `python3 -m http.server 8080`
+   - **Pestaña 2 (`midiControl`):** podés usar el modo que ya tengas abierto (`npm run start:lan` o `npm start -- --host=::` si también conectás el iPad, o simplemente `npm start` si solo vas a usar la Mac).
+2. Abrí Safari o Chrome en tu Mac y entrá a:
+   👉 **`http://127.0.0.1:8080/index.html`** *(o `http://localhost:8080/index.html`; usar `127.0.0.1` es preferible cuando usás `npm run start:lan` porque conecta directo por IPv4 sin esperar resolución `::1`)*.
+3. Elegí tu teclado, verificá que ambos LEDs de **OSC Connection** estén en verde, marcá **Enable OSC** y dejá **Target IP** en `127.0.0.1` (puerto `57120`).
+
+---
+
 ## Preguntas Frecuentes y Consejos Rápidos
 
 - **¿Por qué en el iPad uso Pestaña Privada en el Escenario 2?**
