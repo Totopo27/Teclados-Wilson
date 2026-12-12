@@ -98,6 +98,37 @@ Si querés probar o tocar los teclados directamente desde Safari o Chrome en tu 
 
 ---
 
+## Opcional: Operar `midiControl` 100% desde la Terminal (sin navegador en la Mac)
+Abrir `http://localhost:3000` en Safari de la Mac es **opcional**: `start.js` (`npm run start:lan` o `npm start -- --host=::`) ya expone en la propia Terminal un monitor en vivo y un gestor interactivo de dispositivos. *(Nota: no uses `npm run bridge`, ya que ese modo no levanta el servidor WebSocket `:8081` que necesita el iPad).*
+
+### Atajos en vivo en la Terminal
+En macOS, `Option` funciona como `Alt`:
+- **`Option + T`**: Ver tabla en terminal de mensajes **MIDI**.
+- **`Option + O`**: Ver tabla en terminal de datagramas **OSC**.
+- **`Option + D`**: Abrir el **Gestor de Dispositivos MIDI** (`midi-dispositivos>`).
+- **`Option + B`**: Conmutar el modo **Bypass / Zero-Overhead** (silencia la telemetría en pantalla manteniendo el tráfico MIDI/OSC al 100%).
+- **`Option + P`**: **Pánico Global** (`All Notes Off` multicanal).
+- **`Ctrl + C`**: Detener la estación de forma segura.
+
+### Gestionar puertos MIDI y destinos OSC desde consola (`Option + D`)
+Al presionar `Option + D` se lista el inventario de puertos y aparece el prompt `midi-dispositivos>`:
+- `ls` *(o `list`)*: Volver a mostrar los puertos MIDI de entrada y salida con su índice y estado.
+- `in <índice|nombre|off>`: Conectar un puerto MIDI de entrada o desactivarlo (`off` / `none`). *(Desde consola activa un puerto IN a la vez; para múltiples entradas simultáneas usá el dashboard web).*
+- `out <índice|nombre|off>`: Conectar un puerto MIDI de salida o desactivarlo (`off` / `none`).
+- `osc-target <ip> <puerto>`: Agregar un destino UDP OSC adicional (el predeterminado es `127.0.0.1:57120`).
+- `midi` / `osc` / `panic`: Consultar tablas o disparar Pánico sin salir del gestor.
+- **`Enter`** *(vacío)*, `q` o `exit`: Volver al modo centinela en vivo.
+
+### Preseleccionar puertos MIDI desde el arranque
+También podés elegir entrada y salida por índice o por nombre al iniciar el servidor:
+```bash
+npm run start:lan -- --in 1 --out 2
+# o en modo offline IPv6:
+npm start -- --host=:: --in 1 --out 2
+```
+
+---
+
 ## Preguntas Frecuentes y Consejos Rápidos
 
 - **¿Por qué en el iPad uso Pestaña Privada en el Escenario 2?**
