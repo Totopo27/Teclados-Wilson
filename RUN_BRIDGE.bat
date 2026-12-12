@@ -1,6 +1,7 @@
 @echo off
 TITLE Wilson T41 - OSC Bridge
 SETLOCAL
+cd /d "%~dp0"
 
 echo =========================================
 echo    Wilson T41 - Iniciando Bridge OSC
@@ -22,7 +23,7 @@ if not exist node_modules (
 
 :: Correr el script del puente
 echo [INFO] Levantando el puente WebSocket-to-UDP...
-npm start
+node bridge.js
 
 :: Si el script falla o se cierra solo
 if %errorlevel% neq 0 (
