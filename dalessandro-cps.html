@@ -271,9 +271,9 @@
       </select>
       <select id="cps-type-select" style="flex: 1; padding: 6px; border-radius: 4px; border: 1px solid #444; background: #222; color: #fff;">
         <option value="">-- Type --</option>
-        <option value="Dyads">Dyads (90)</option>
-        <option value="Triads">Trianies (120)</option>
-        <option value="Tetrads">Tetranies (30)</option>
+        <option value="Dyanies">Dyanies (90)</option>
+        <option value="Trianies">Trianies (120)</option>
+        <option value="Tetranies">Tetranies (30)</option>
         <option value="Hexanies">Hexanies (30)</option>
         <option value="Dekanies">Dekanies (12)</option>
       </select>
@@ -393,15 +393,18 @@
   </div>
 
   <script type="module">
-    import { initDalessandroModule, splitStates, activeCategories, renderDalessandroKeyboard, activeHighlightSet, DALESSANDRO_DEGREES } from './dalessandro.js';
+    import { initDalessandroModule, splitStates, activeCategories, renderDalessandroKeyboard, updateHighlightsOnly, applySplitOverrides, activeHighlightSet, DALESSANDRO_DEGREES } from './dalessandro.js';
     import { EIKOSANY_DATA } from './eikosany-data.js';
     import { PENTADEKANY_2_6, PENTADEKANY_4_6 } from './pentadekany-data.js';
     import { HEXANY_1_6, HEXANY_5_6 } from './hexany-data.js';
     import { MONANY_0_6, MONANY_6_6 } from './monany-data.js';
     import { OTHER_COLLECTIONS } from './other-collections.js';
+    import { formatCpsSetLabel } from './cps-labels.js';
+    import { createDalessandroLiveController, resolvePresetDegrees } from './dalessandro-midi-map.js';
     
     // Inicializar el teclado
     initDalessandroModule('hex-container');
+    const liveMidiController = createDalessandroLiveController();
 
     // Funciones globales necesarias para el OSC en hexgrid.js
     window.getActiveEdo = function() { return 42; }; 
@@ -501,28 +504,21 @@
       setSelect.disabled = false;
       
       const groups = {};
-      sets.forEach(s => {
+      sets.forEach((s, idx) => {
         if (!groups[s.group]) groups[s.group] = [];
-        groups[s.group].push(s);
+        groups[s.group].push({ set: s, idx });
       });
       
       for (const groupName in groups) {
         const optgroup = document.createElement("optgroup");
         optgroup.label = groupName;
-        groups[groupName].forEach(s => {
+        groups[groupName].forEach(({ set: s, idx }) => {
           const opt = document.createElement("option");
           
-          let realDegrees = s.degrees;
-          if (structure === 'Eikosany') {
-            // Map Wilson Degrees to Real Degrees for Eikosany structures
-            realDegrees = s.degrees.map(wd => {
-               const node = DALESSANDRO_DEGREES.find(n => n.wilsonDegree === wd && n.cpsCategory.includes("Eikosany"));
-               return node ? node.degree : wd;
-            });
-          }
+          const realDegrees = resolvePresetDegrees(structure, s.degrees);
           
           opt.value = realDegrees.join(",");
-          opt.textContent = s.name;
+          opt.textContent = formatCpsSetLabel(structure, idx, s.name);
           optgroup.appendChild(opt);
         });
         setSelect.appendChild(optgroup);
@@ -588,6 +584,59 @@
 
     setupToggle(3, 'btn-g3-a', 'btn-g3-b');
     setupToggle(4, 'btn-g4-a', 'btn-g4-b');
+
+    function syncSplitButtonsUI() {
+      const pairs = [
+        [1, 'btn-g1-a', 'btn-g1-b'],
+        [2, 'btn-g2-a', 'btn-g2-b'],
+        [3, 'btn-g3-a', 'btn-g3-b'],
+        [4, 'btn-g4-a', 'btn-g4-b']
+      ];
+      pairs.forEach(([groupId, btnA, btnB]) => {
+        const elA = document.getElementById(btnA);
+        const elB = document.getElementById(btnB);
+        if (!elA || !elB) return;
+        const isA = splitStates[groupId] !== 'B';
+        elA.classList.toggle('active', isA);
+        elB.classList.toggle('active', !isA);
+      });
+    }
+
+    function syncPresetSelectorsUI(preset) {
+      if (!preset) return;
+      if (structureSelect.value !== preset.structure) {
+        structureSelect.value = preset.structure;
+        structureSelect.dispatchEvent(new Event('change'));
+      }
+      if (typeSelect.value !== preset.type) {
+        typeSelect.value = preset.type;
+        typeSelect.dispatchEvent(new Event('change'));
+      }
+      const options = Array.from(setSelect.options);
+      const targetVal = preset.degrees.join(',');
+      const matched = options.find(opt => opt.value === targetVal);
+      if (matched) {
+        setSelect.value = matched.value;
+      }
+    }
+
+    function applyRemoteDegrees(degrees, splitOverrides, preset = null) {
+      const splitChanged = applySplitOverrides(splitOverrides);
+      if (splitChanged) {
+        syncSplitButtonsUI();
+      }
+      activeHighlightSet.length = 0;
+      activeHighlightSet.push(...degrees);
+      highlightInput.value = degrees.join(', ');
+      if (preset) {
+        syncPresetSelectorsUI(preset);
+      }
+      if (splitChanged) {
+        renderDalessandroKeyboard();
+      } else {
+        updateHighlightsOnly();
+      }
+    }
 
     // --- Highlight Sets Logic ---
     btnHighlight.addEventListener("click", () => {
@@ -727,6 +776,24 @@
         oscStatus.linked = true;
         updateStatusVisuals();
         updateOscMonitor("Vínculo Bridge Establecido (WS)");
+      };
+
+      oscStatus.socket.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "midi_control" && msg.data) {
+            const res = liveMidiController.handleMidiControl(msg.data);
+            if (res.action === "ignored") return;
+            applyRemoteDegrees(res.degrees, res.splitOverrides, res.preset || null);
+            if (res.action === "preset" && res.preset) {
+              updateOscMonitor(`[MIDI B${res.preset.bank} P${res.preset.program}] ${res.preset.name}`);
+            } else if (res.action === "clear") {
+              updateOscMonitor("[MIDI Ch16] Highlight limpiado");
+            } else {
+              updateOscMonitor(`[MIDI Ch16] Grados: ${res.degrees.join(", ") || "ninguno"}`);
+            }
+          }
+        } catch (_) {}
       };
 
       oscStatus.socket.onclose = () => {

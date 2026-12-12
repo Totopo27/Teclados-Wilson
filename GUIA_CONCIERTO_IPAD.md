@@ -129,8 +129,27 @@ npm start -- --host=:: --in 1 --out 2
 
 ---
 
+## Control bidireccional en vivo: D'Alessandro CPS (Max / Ableton -> iPad)
+
+Además de enviar notas desde el iPad hacia `midiControl`, el teclado **`dalessandro-cps.html`** (y el visualizador de escritorio `analizadorEDO/web/dalessandro.html`) escuchan por WebSocket (`:8081`) mensajes de control en vivo emitidos desde Max, Ableton Live u otro DAW hacia **`midiControl Virtual IN`** (o cualquier entrada MIDI elegida en `midiControl`):
+
+1. **Estrategia B — Carga atómica de presets (Bank Select + Program Change):**
+   - Envía `CC 0` (Banco `0..49`; también se rastrea `CC 32` como LSB) seguido de `Program Change` (`0..N-1`) en cualquier canal.
+   - El teclado selecciona el conjunto correspondiente entre los **757 presets CPS / Colecciones Ptolemaicas** y conmuta automáticamente los pigtails (`4/5`, `10/11`, `18/19`, `38/39`) que requiera el acorde o escala.
+   - Consulta la tabla completa en `DALESSANDRO_MIDI_MAP.md` / `DALESSANDRO_MIDI_MAP.pdf` o abre el patch de ejemplo `dalessandro_cps_live_demo.maxpat` en Max.
+
+2. **Estrategia C — Iluminación libre en tiempo real (Canal 16 por defecto):**
+   - Las notas MIDI enviadas por **Canal 16** (pitch `0..41` = los 42 grados reales de D'Alessandro) encienden o apagan teclas individuales en el iPad en tiempo real y limpian todo con `CC 123` (`All Notes Off`).
+   - El Canal 16 (configurable con `--control-channel=<1-16>` en `midiControl`) está **aislado** de OSC (`/mnote`), del proxy DAW y del MIDI THRU hacia hardware: sirve exclusivamente para iluminación/control visual sin generar notas de audio duplicadas ni bucles, incluso con **Bypass (`Option + B`)** activo.
+
+---
+
 ## Preguntas Frecuentes y Consejos Rápidos
 
+- **¿Por qué no puedo activar los switches de MIDI IN en el monitor web (`:3000`)?**
+  Verificá que el indicador superior del dashboard muestre **`[ ENLAZADO ]`**. En macOS con `npm run start:lan`, abrí `http://127.0.0.1:3000` (o la IP LAN mostrada en consola) en lugar de `localhost`, para evitar retrasos de resolución IPv6; alternativamente, elegí el puerto directo en Terminal con `Option + D` → `in <índice>`.
+- **¿Por qué SuperCollider reporta `out of real time memory` o `/n_set Node not found` al tocar?**
+  Aumentá la memoria real-time del servidor antes de `s.boot` en tu patch (por ejemplo `s.options.memSize = 65536;`) y usá un sintetizador con límite seguro de voces.
 - **¿Por qué en el iPad uso Pestaña Privada en el Escenario 2?**
   Las versiones modernas de Safari intentan autocompletar con `https://` (cifrado). Como Python es un servidor local simple (HTTP sin candado), el intento de HTTPS generaría un error `400 Bad Request`. La pestaña privada garantiza que Safari respete `http://` plano.
 - **¿Por qué necesito `npm run start:lan` (o `--host=::`) en `midiControl`?**

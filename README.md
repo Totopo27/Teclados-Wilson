@@ -80,3 +80,19 @@ En cada teclado vas a ver un panel flotante de **"Configuración MIDI"** que per
 - **Base Nota (Grado 0)**: Por defecto `60` (C4). Determina la nota MIDI que le corresponde a la fundamental del sistema (grado 0).
 
 Al cambiar de teclado o recargar la página, tus preferencias de MIDI se guardan localmente en tu navegador (`localStorage`), facilitando el flujo en vivo.
+
+---
+
+## Puente bidireccional D'Alessandro CPS (DAW / Max -> iPad)
+
+El teclado `dalessandro-cps.html` recibe en vivo comandos `midi_control` por WebSocket (`:8081`) desde `midiControl`:
+
+- **Estrategia B (Presets):** `CC 0` (Banco `0..49`) + `Program Change` (`0..N-1`) seleccionan cualquiera de los **757 presets** (Eikosany, Pentadekany, Hexany, Monany, Secuencia Ptolemaica y Géneros de Ptolomeo) y conmutan automáticamente los splits/pigtails (`4/5`, `10/11`, `18/19`, `38/39`). Ver catálogo en [`DALESSANDRO_MIDI_MAP.md`](./DALESSANDRO_MIDI_MAP.md), [`DALESSANDRO_MIDI_MAP.pdf`](./DALESSANDRO_MIDI_MAP.pdf) y el patch [`dalessandro_cps_live_demo.maxpat`](./dalessandro_cps_live_demo.maxpat).
+- **Estrategia C (Iluminación libre):** notas `0..41` y `CC 123` (`All Notes Off`) en el **Canal 16** iluminan grados individuales en el iPad sin disparar OSC ni hardware THRU.
+- **Guía de escenario Mac ↔ iPad:** [`GUIA_CONCIERTO_IPAD.md`](./GUIA_CONCIERTO_IPAD.md).
+
+### Pruebas automatizadas
+
+```bash
+npm test
+```

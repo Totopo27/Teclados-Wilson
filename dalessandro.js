@@ -227,17 +227,19 @@ export function renderDalessandroKeyboard() {
           HexGrid.setHexColor(targetHexId, `rgba(${rgb}, ${opacity})`);
           
           // Si está resaltado, usar el color de la categoría CPS solo para el borde
+          const poly = hex.polygon;
           if (isHighlighted) {
-             const poly = hex.polygon;
              poly.style.stroke = (mosaicDir === 0) ? `rgb(${highlightCategoryColorRGB})` : `rgba(${highlightCategoryColorRGB}, 0.5)`;
              poly.style.strokeWidth = (mosaicDir === 0) ? "2px" : "1px";
-             // Si queremos que el borde sobresalga bien sobre la caja
              poly.style.strokeDasharray = "none";
           } else {
-             const poly = hex.polygon;
              poly.style.stroke = "rgba(255, 255, 255, 0.1)";
              poly.style.strokeWidth = "1px";
+             poly.style.strokeDasharray = "none";
           }
+          hex.baseStroke = poly.style.stroke;
+          hex.baseStrokeWidth = poly.style.strokeWidth;
+          hex.baseStrokeDasharray = poly.style.strokeDasharray;
         }
       });
     });
@@ -289,37 +291,66 @@ export function renderDalessandroKeyboard() {
           }
           HexGrid.setHexColor(targetHexId, `rgba(${rgb}, ${opacity})`);
           
+          const poly = hex.polygon;
           if (isHighlighted) {
-             const poly = hex.polygon;
              poly.style.stroke = (mosaicDir === 0) ? `rgb(${highlightCategoryColorRGB})` : `rgba(${highlightCategoryColorRGB}, 0.5)`;
              poly.style.strokeWidth = (mosaicDir === 0) ? "2px" : "1px";
              poly.style.strokeDasharray = "none";
           } else {
-             const poly = hex.polygon;
              poly.style.stroke = "rgba(255, 255, 255, 0.1)";
              poly.style.strokeWidth = "1px";
+             poly.style.strokeDasharray = "none";
           }
+          hex.baseStroke = poly.style.stroke;
+          hex.baseStrokeWidth = poly.style.strokeWidth;
+          hex.baseStrokeDasharray = poly.style.strokeDasharray;
       }
     });
   }
 
 
   // --- Aplicar Highlight Sets ---
-  if (activeHighlightSet && activeHighlightSet.length > 0) {
-    HexGrid.hexagons.forEach(hex => {
-      if (hex.noteDegree !== undefined) {
-        if (activeHighlightSet.includes(hex.noteDegree)) {
-           hex.polygon.style.stroke = '#ffea00';
-           hex.polygon.style.strokeWidth = '4px';
-           hex.polygon.style.strokeDasharray = 'none';
-        }
-      }
-    });
-  }
+  updateHighlightsOnly();
 
   // Habilitar auto-recorte para engrandecer y centrar el teclado
 
   autoCropSvg();
+}
+
+/**
+ * Lightweight highlight refresh that updates hexagon borders without rebuilding
+ * SVG text nodes or recalculating the viewBox.
+ */
+export function updateHighlightsOnly() {
+  const highlightLookup = new Set(activeHighlightSet || []);
+  HexGrid.hexagons.forEach(hex => {
+    if (!hex.polygon) return;
+    if (hex.noteDegree !== undefined && highlightLookup.has(hex.noteDegree)) {
+      hex.polygon.style.stroke = '#ffea00';
+      hex.polygon.style.strokeWidth = '4px';
+      hex.polygon.style.strokeDasharray = 'none';
+    } else if (hex.baseStroke !== undefined) {
+      hex.polygon.style.stroke = hex.baseStroke;
+      hex.polygon.style.strokeWidth = hex.baseStrokeWidth || '1px';
+      hex.polygon.style.strokeDasharray = hex.baseStrokeDasharray || 'none';
+    }
+  });
+}
+
+/**
+ * Applies splitStates[1..4] overrides ('A' | 'B') and returns true if any changed.
+ */
+export function applySplitOverrides(overrides) {
+  if (!overrides || typeof overrides !== 'object') return false;
+  let changed = false;
+  for (const groupKey of [1, 2, 3, 4]) {
+    const nextOption = overrides[groupKey];
+    if ((nextOption === 'A' || nextOption === 'B') && splitStates[groupKey] !== nextOption) {
+      splitStates[groupKey] = nextOption;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 export function initDalessandroModule(containerId) {
