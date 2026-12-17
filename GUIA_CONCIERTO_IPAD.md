@@ -31,8 +31,10 @@ Abrí la Terminal en tu Mac con dos pestañas (`Cmd + T` para la segunda):
   ```bash
   cd /Users/byron/Documents/tecladosXen/midiControl
   npm run start:lan
+  # Si usás retorno bidireccional hacia D'Alessandro CPS (Canal 16 / presets):
+  npm run start:lan -- --control-channel=16
   ```
-  *(Importante: `npm run start:lan` —equivalente a `node start.js --lan`— abre el servidor fuera de `127.0.0.1` y autoriza automáticamente la IP USB `192.168.2.1` y el puerto `8080` de los Teclados Wilson).*
+  *(Importante: `npm run start:lan` —equivalente a `node start.js --lan`— abre el servidor fuera de `127.0.0.1` y autoriza automáticamente la IP USB `192.168.2.1` y el puerto `8080` de los Teclados Wilson. En la versión actual de `midiControl`, el canal de control es opt-in y arranca desactivado en `0`, así que agregá `-- --control-channel=16` cuando quieras iluminar `dalessandro-cps.html` desde Max/Ableton).*
 
 ### Paso 4: Abrir las pantallas
 1. **En la Mac:** Abrí Safari y entrá a:
@@ -68,8 +70,10 @@ Abrí la Terminal en tu Mac en dos pestañas separadas:
   ```bash
   cd /Users/byron/Documents/tecladosXen/midiControl
   npm start -- --host=::
+  # Si usás retorno bidireccional hacia D'Alessandro CPS (Canal 16 / presets):
+  npm start -- --host=:: --control-channel=16
   ```
-  *(Crucial: `--host=::` le ordena al servidor escuchar en las interfaces de cable IPv6 del iPad y habilita automáticamente los orígenes `.local` de tu Mac en el puerto `8080`).*
+  *(Crucial: `--host=::` le ordena al servidor escuchar en las interfaces de cable IPv6 del iPad y habilita automáticamente los orígenes `.local` de tu Mac en el puerto `8080`. Agregá `--control-channel=16` si vas a usar iluminación/presets en vivo hacia `dalessandro-cps.html`).*
 
 ### Paso 3: Abrir las pantallas y tocar en vivo
 1. **En la Mac:** Abrí Safari y entrá a:
@@ -110,22 +114,26 @@ En macOS, `Option` funciona como `Alt`:
 - **`Option + P`**: **Pánico Global** (`All Notes Off` multicanal).
 - **`Ctrl + C`**: Detener la estación de forma segura.
 
-### Gestionar puertos MIDI y destinos OSC desde consola (`Option + D`)
+### Gestionar múltiples puertos MIDI, canales y MPE desde consola (`Option + D`)
 Al presionar `Option + D` se lista el inventario de puertos y aparece el prompt `midi-dispositivos>`:
-- `ls` *(o `list`)*: Volver a mostrar los puertos MIDI de entrada y salida con su índice y estado.
-- `in <índice|nombre|off>`: Conectar un puerto MIDI de entrada o desactivarlo (`off` / `none`). *(Desde consola activa un puerto IN a la vez; para múltiples entradas simultáneas usá el dashboard web).*
-- `out <índice|nombre|off>`: Conectar un puerto MIDI de salida o desactivarlo (`off` / `none`).
+- `ls` *(o `list`)*: Volver a mostrar los puertos MIDI de entrada y salida con su índice, estado y canal/modo asignado.
+- `in <idx|nombre[:canal]|off>` / `out <idx|nombre[:canal]|off>`: Reemplazar los puertos MIDI IN/OUT activos (ej. `in 0:all`, `out 1:1`, `out 2:mpe_lower` o `off` / `none`).
+- `in+ <idx|nombre[:canal]>` / `out+ <idx|nombre[:canal]>`: **Agregar** una entrada o salida adicional sin cerrar las que ya están activas.
+- `in- <idx|nombre|all>` / `out- <idx|nombre|all>`: Deshabilitar un puerto específico (o `all` para cerrar todos).
+- `in-ch <idx|nombre> <all|1-16|off>`: Cambiar el filtro de canal de una entrada (`all` = *Todos ON* / pass-through 1–16, `1..16`, u `off` = *Todos OFF*).
+- `out-ch <idx|nombre> <canal|mpe_lower[:1-15]|mpe_upper[:1-15]>`: Cambiar el canal de una salida (`all`, `1..16`, `off`) o activar **MPE v1.1** por puerto destino (`mpe_lower`, `mpe_upper`).
 - `osc-target <ip> <puerto>`: Agregar un destino UDP OSC adicional (el predeterminado es `127.0.0.1:57120`).
 - `midi` / `osc` / `panic`: Consultar tablas o disparar Pánico sin salir del gestor.
 - **`Enter`** *(vacío)*, `q` o `exit`: Volver al modo centinela en vivo.
 
-### Preseleccionar puertos MIDI desde el arranque
-También podés elegir entrada y salida por índice o por nombre al iniciar el servidor:
+### Preseleccionar múltiples puertos, canales, MPE y canal de control al arrancar
+También podés encadenar múltiples `--in` / `--out` (o separarlos por comas), fijar canal/MPE por puerto y habilitar `--control-channel=16`:
 ```bash
-npm run start:lan -- --in 1 --out 2
-# o en modo offline IPv6:
-npm start -- --host=:: --in 1 --out 2
+npm run start:lan -- --in 1:all --out 2:1 --control-channel=16
+# Varios puertos + salida MPE v1.1 + modo offline IPv6:
+npm start -- --host=:: --in "IAC Driver Bus 1:all" --out "Synth A:1" --out "Surge:mpe_lower" --control-channel=16
 ```
+*(Usá `node start.js --help` en `midiControl` para ver todas las opciones vigentes).*
 
 ---
 
@@ -133,21 +141,24 @@ npm start -- --host=:: --in 1 --out 2
 
 Además de enviar notas desde el iPad hacia `midiControl`, el teclado **`dalessandro-cps.html`** (y el visualizador de escritorio `analizadorEDO/web/dalessandro.html`) escuchan por WebSocket (`:8081`) mensajes de control en vivo emitidos desde Max, Ableton Live u otro DAW hacia **`midiControl Virtual IN`** (o cualquier entrada MIDI elegida en `midiControl`):
 
+> **Requisito en `midiControl` actual (Opt-in):** Por defecto `midiControl` arranca con `--control-channel=0` (desactivado). Para habilitar tanto Estrategia B como Estrategia C, iniciá la estación con `--control-channel=16` (o `MIDI_CONTROL_CHANNEL=16`), y asegurate de que la entrada MIDI donde recibís desde Max/Ableton esté en modo **`Todos ON`** (`:all`) si usás varios canales a la vez.
+
 1. **Estrategia B — Carga atómica de presets (Bank Select + Program Change):**
    - Envía `CC 0` (Banco `0..49`; también se rastrea `CC 32` como LSB) seguido de `Program Change` (`0..N-1`) en cualquier canal.
    - El teclado selecciona el conjunto correspondiente entre los **757 presets CPS / Colecciones Ptolemaicas** y conmuta automáticamente los pigtails (`4/5`, `10/11`, `18/19`, `38/39`) que requiera el acorde o escala.
-   - Consulta la tabla completa en `DALESSANDRO_MIDI_MAP.md` / `DALESSANDRO_MIDI_MAP.pdf` o abre el patch de ejemplo `dalessandro_cps_live_demo.maxpat` en Max.
+   - Consulta la tabla completa en `DALESSANDRO_MIDI_MAP.md` / `DALESSANDRO_MIDI_MAP.pdf` o abre el patch de ejemplo `dalessandro_cps_live_demo.maxpat` en Max (referencia rápida en `GUIA_MAX_MIDI_DALESSANDRO.pdf`).
 
-2. **Estrategia C — Iluminación libre en tiempo real (Canal 16 por defecto):**
+2. **Estrategia C — Iluminación libre en tiempo real (Canal 16 con `--control-channel=16`):**
    - Las notas MIDI enviadas por **Canal 16** (pitch `0..41` = los 42 grados reales de D'Alessandro) encienden o apagan teclas individuales en el iPad en tiempo real y limpian todo con `CC 123` (`All Notes Off`).
-   - El Canal 16 (configurable con `--control-channel=<1-16>` en `midiControl`) está **aislado** de OSC (`/mnote`), del proxy DAW y del MIDI THRU hacia hardware: sirve exclusivamente para iluminación/control visual sin generar notas de audio duplicadas ni bucles, incluso con **Bypass (`Option + B`)** activo.
+   - El canal elegido (`--control-channel=<1-16>`) queda **aislado** de OSC (`/mnote`), del proxy DAW y del MIDI THRU hacia hardware: sirve exclusivamente para iluminación/control visual sin generar notas de audio duplicadas ni bucles, incluso con **Bypass (`Option + B`)** activo.
 
 ---
 
 ## Preguntas Frecuentes y Consejos Rápidos
 
-- **¿Por qué no puedo activar los switches de MIDI IN en el monitor web (`:3000`)?**
-  Verificá que el indicador superior del dashboard muestre **`[ ENLAZADO ]`**. En macOS con `npm run start:lan`, abrí `http://127.0.0.1:3000` (o la IP LAN mostrada en consola) en lugar de `localhost`, para evitar retrasos de resolución IPv6; alternativamente, elegí el puerto directo en Terminal con `Option + D` → `in <índice>`.
+- **¿Por qué no puedo activar los switches de MIDI IN / OUT en el monitor web (`:3000`) o por qué no llega el Canal 16?**
+  1. Verificá que el indicador superior del dashboard muestre **`[ ENLAZADO ]`**. En macOS con `npm run start:lan`, abrí `http://127.0.0.1:3000` (o la IP LAN mostrada en consola) en lugar de `localhost`, para evitar retrasos de resolución IPv6; alternativamente, gestioná los puertos en Terminal con `Option + D`.
+  2. Si habilitaste una entrada o salida MIDI y no llegan eventos del Canal 16 (o de otros canales), comprobá que el selector de canal del dispositivo en `:3000` esté en **`Todos ON`** (Omni 1–16) y que hayas iniciado `midiControl` con `--control-channel=16`.
 - **¿Por qué SuperCollider reporta `out of real time memory` o `/n_set Node not found` al tocar?**
   Aumentá la memoria real-time del servidor antes de `s.boot` en tu patch (por ejemplo `s.options.memSize = 65536;`) y usá un sintetizador con límite seguro de voces.
 - **¿Por qué en el iPad uso Pestaña Privada en el Escenario 2?**
