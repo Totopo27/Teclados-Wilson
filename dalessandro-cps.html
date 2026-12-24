@@ -393,6 +393,7 @@
   </div>
 
   <script type="module">
+    import HexGrid from './hexgrid.js';
     import { initDalessandroModule, splitStates, activeCategories, renderDalessandroKeyboard, updateHighlightsOnly, applySplitOverrides, activeHighlightSet, DALESSANDRO_DEGREES } from './dalessandro.js';
     import { EIKOSANY_DATA } from './eikosany-data.js';
     import { PENTADEKANY_2_6, PENTADEKANY_4_6 } from './pentadekany-data.js';
@@ -839,11 +840,14 @@
     });
 
     document.getElementById("btn-panic-notes").addEventListener("click", () => {
-      window.dispatchOSC('/allnotesoff', '', []);
+      HexGrid.releaseAllNotes();
     });
 
     document.getElementById("btn-panic-sound").addEventListener("click", () => {
-      window.dispatchOSC('/allsoundoff', '', []);
+      HexGrid.releaseAllNotes();
+      if (typeof window.dispatchOSC === 'function') {
+        window.dispatchOSC('/allsoundoff', '', []);
+      }
     });
   </script>
 

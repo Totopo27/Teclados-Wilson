@@ -562,12 +562,11 @@
     });
 
     document.getElementById("btn-panic-notes").addEventListener("click", () => {
-      if (typeof window.dispatchOSC === 'function') {
-        window.dispatchOSC('/allnotesoff', '', []);
-      }
+      HexGrid.releaseAllNotes();
     });
 
     document.getElementById("btn-panic-sound").addEventListener("click", () => {
+      HexGrid.releaseAllNotes();
       if (typeof window.dispatchOSC === 'function') {
         window.dispatchOSC('/allsoundoff', '', []);
       }
@@ -684,14 +683,13 @@
         
         flowBtnPrimary.onclick = () => {
          // Vector espacial de la Octava para wrap-around (Modulo Espacial)
-      const octX = selectedTriplet.left[1];
-      const octY = selectedTriplet.right[1];
-      const octaveTarget = HexGrid.wilsonWalk(rootCoords.col, rootCoords.row, octX, octY);
-      const deltaCol = octaveTarget.col - rootCoords.col;
-      const deltaRow = octaveTarget.row - rootCoords.row;
+          const octX = selectedTriplet.left[1];
+          const octY = selectedTriplet.right[1];
+          const octaveTarget = HexGrid.wilsonWalk(rootCoords.col, rootCoords.row, octX, octY);
+          const octaveHex = HexGrid.getHex(octaveTarget.col, octaveTarget.row);
           
-          if (octaveTarget) {
-            HexGrid.setNoteData(`hex-${octaveTarget.col}-${octaveTarget.row}`, '0', 1);
+          if (octaveHex) {
+            HexGrid.setNoteData(octaveHex.id, '0', 1);
             flowState = 'OCTAVE_PLACED';
             updateFlowUI();
           } else {
@@ -942,7 +940,13 @@
     loadBtn.addEventListener('click', () => {
       const saved = localStorage.getItem('hexKeyboardConfig');
       if (saved) {
-        const config = JSON.parse(saved);
+        let config;
+        try {
+          config = JSON.parse(saved);
+        } catch {
+          alert('La configuración guardada está dañada y no se pudo cargar.');
+          return;
+        }
         selectedEdo = config.edo;
         selectedGen = config.gen;
         selectedTriplet = config.triplet;
@@ -1065,10 +1069,16 @@
             HexGrid.setNoteData(targetHex.id, noteVal, noteOct);
             
             // Highlight temporalmente el destino para que el usuario sepa dónde quedó
-            HexGrid.polygonStroke(targetHex.id, '#00ff00', '3');
-            setTimeout(() => {
-              HexGrid.polygonStroke(targetHex.id, HexGrid.config.strokeColor, HexGrid.config.strokeWidth.toString());
-            }, 500);
+            if (targetHex.polygon) {
+              targetHex.polygon.setAttribute('stroke', '#00ff00');
+              targetHex.polygon.setAttribute('stroke-width', '3');
+              setTimeout(() => {
+                if (targetHex.polygon) {
+                  targetHex.polygon.setAttribute('stroke', HexGrid.config.strokeColor);
+                  targetHex.polygon.setAttribute('stroke-width', HexGrid.config.strokeWidth.toString());
+                }
+              }, 500);
+            }
             
           } else if (targetHex) {
             alert(`El espacio de destino (Col ${targetHex.col}, Fila ${targetHex.row}) ya está ocupado por la nota ${HexGrid.getText(targetHex.id)}.`);
@@ -1508,9 +1518,6 @@
       } else {
         modeBtn.textContent = 'Modo de ejecución';
       }
-      
-      // Ajustamos el tamaño del grid si es necesario
-      if (window.HexGrid) window.HexGrid.resize();
     });
 
   </script>

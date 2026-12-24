@@ -397,12 +397,11 @@
     });
 
     document.getElementById("btn-panic-notes").addEventListener("click", () => {
-      if (typeof window.dispatchOSC === 'function') {
-        window.dispatchOSC('/allnotesoff', '', []);
-      }
+      HexGrid.releaseAllNotes();
     });
 
     document.getElementById("btn-panic-sound").addEventListener("click", () => {
+      HexGrid.releaseAllNotes();
       if (typeof window.dispatchOSC === 'function') {
         window.dispatchOSC('/allsoundoff', '', []);
       }
