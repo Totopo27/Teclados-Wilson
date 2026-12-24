@@ -53,8 +53,6 @@
     #ui-panel {
       position: absolute;
       top: 70px;
-      max-height: calc(100vh - 100px);
-      overflow-y: auto;
       right: 30px;
       background: rgba(30, 30, 40, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -480,11 +478,6 @@
           sets = PENTADEKANY_2_6[type];
       } else if (structure === '4_6_Pentadekany' && PENTADEKANY_4_6[type]) {
           sets = PENTADEKANY_4_6[type];
-          if (structure === '4_6_Pentadekany' && type === 'Pentanies') {
-              console.log("DEBUG 4_6_Pentadekany > Pentanies:");
-              console.log("sets:", sets);
-              console.log("Length:", sets ? sets.length : 'null/undefined');
-          }
       } else if (structure === '1_6_Hexany' && HEXANY_1_6[type]) {
           sets = HEXANY_1_6[type];
       } else if (structure === '5_6_Hexany' && HEXANY_5_6[type]) {
@@ -644,7 +637,7 @@
       const inputVal = highlightInput.value;
       if (!inputVal.trim()) {
          activeHighlightSet.length = 0;
-         renderDalessandroKeyboard();
+         updateHighlightsOnly();
          return;
       }
       
@@ -654,13 +647,13 @@
                           
       activeHighlightSet.length = 0; // clear array
       activeHighlightSet.push(...new Set(set)); // add unique new items
-      renderDalessandroKeyboard();
+      updateHighlightsOnly();
     });
 
     document.getElementById("btn-clear-highlight").addEventListener("click", () => {
       highlightInput.value = "";
       activeHighlightSet.length = 0;
-      renderDalessandroKeyboard();
+      updateHighlightsOnly();
     });
 
 

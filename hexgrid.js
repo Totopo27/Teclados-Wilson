@@ -18,6 +18,12 @@
  * es un componente agnóstico ("dumb component") que es controlado por
  * los módulos específicos (ej. edo53.js, partch.js).
  */
+const ALLOWED_TSPAN_ATTRS = new Set([
+  'x', 'y', 'dx', 'dy', 'font-size', 'font-weight', 'fill', 'opacity', 'text-anchor'
+]);
+const TSPAN_REGEX = /<tspan([^>]*)>([\s\S]*?)<\/tspan>/gi;
+const TSPAN_ATTR_REGEX = /([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
 const HexGrid = {
   // 1. HexGrid config
   /**
@@ -109,6 +115,19 @@ const HexGrid = {
     
     // Wrapper group
     const g = document.createElementNS(svgNS, 'g');
+
+    // Reusable hover highlight overlay (avoids recreating polygon nodes on mouseenter)
+    const hoverLayer = document.createElementNS(svgNS, 'g');
+    hoverLayer.setAttribute('id', 'hover-layer');
+    hoverLayer.style.pointerEvents = 'none';
+
+    const hoverPolygon = document.createElementNS(svgNS, 'polygon');
+    hoverPolygon.setAttribute('points', polygonPoints);
+    hoverPolygon.setAttribute('fill', 'none');
+    hoverPolygon.setAttribute('stroke', '#ffffff');
+    hoverPolygon.setAttribute('stroke-width', '3');
+    hoverPolygon.style.display = 'none';
+    hoverLayer.appendChild(hoverPolygon);
     
     // Render each hexagon
     this.hexagons.forEach(hex => {
@@ -284,18 +303,8 @@ const HexGrid = {
       // Hover interaction logic
       polygon.addEventListener('mouseenter', () => {
         isHovering = true;
-        
-        // Crear borde de ayuda visual en la capa superior sin alterar el DOM original
-        if (this.hoverLayer) {
-          this.hoverLayer.innerHTML = '';
-          const duplicate = document.createElementNS(svgNS, 'polygon');
-          duplicate.setAttribute('points', polygonPoints);
-          duplicate.setAttribute('fill', 'none');
-          duplicate.setAttribute('stroke', '#ffffff');
-          duplicate.setAttribute('stroke-width', '3');
-          duplicate.setAttribute('transform', hexGroup.getAttribute('transform'));
-          this.hoverLayer.appendChild(duplicate);
-        }
+        hoverPolygon.setAttribute('transform', hexGroup.getAttribute('transform'));
+        hoverPolygon.style.display = '';
 
         if (!isPressed && !hex.bgColor && !hex.isHighlighted) {
           polygon.setAttribute('fill', hoverColor);
@@ -304,9 +313,7 @@ const HexGrid = {
       
       polygon.addEventListener('mouseleave', () => {
         isHovering = false;
-        if (this.hoverLayer) {
-          this.hoverLayer.innerHTML = '';
-        }
+        hoverPolygon.style.display = 'none';
         
         // Restaurar estado visual del relleno
         if (hex.isHighlighted) {
@@ -342,10 +349,6 @@ const HexGrid = {
       hexGroup.appendChild(textNode);
       g.appendChild(hexGroup);
     });
-
-    const hoverLayer = document.createElementNS(svgNS, 'g');
-    hoverLayer.setAttribute('id', 'hover-layer');
-    hoverLayer.style.pointerEvents = 'none';
 
     const viewportGroup = document.createElementNS(svgNS, 'g');
     viewportGroup.setAttribute('id', 'viewport-group');
@@ -556,8 +559,8 @@ const HexGrid = {
     return this.hexagons.find(h => h.col === col && h.row === row) || null;
   },
 
-  // Internal O(1) lookup by id with safe fallback if hexagons was populated manually
-  _getHexById(id) {
+  // O(1) lookup by id with safe fallback if hexagons was populated manually
+  getHexById(id) {
     if (this.hexById && this.hexById.size > 0) {
       return this.hexById.get(id) || null;
     }
@@ -572,18 +575,30 @@ const HexGrid = {
 
   // 6. HexGrid.setText(id, text) -> updates the text of a specific hexagon
   setText(id, text) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex) {
       hex.text = text;
       if (hex.textNode) {
-        // Safe DOM construction: parse tspan elements without raw innerHTML
-        if (/<tspan[\s>]/i.test(text)) {
-          const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg"><text>${text}</text></svg>`;
-          const parsed = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
-          const parsedText = parsed.querySelector('text');
-          while (hex.textNode.firstChild) hex.textNode.removeChild(hex.textNode.firstChild);
-          if (parsedText) {
-            while (parsedText.firstChild) hex.textNode.appendChild(parsedText.firstChild);
+        // Safe direct SVG tspan construction without DOMParser or raw innerHTML
+        if (typeof text === 'string' && /<tspan[\s>]/i.test(text)) {
+          const matches = Array.from(text.matchAll(TSPAN_REGEX));
+          if (matches.length > 0) {
+            const svgNS = 'http://www.w3.org/2000/svg';
+            while (hex.textNode.firstChild) hex.textNode.removeChild(hex.textNode.firstChild);
+            for (const [, rawAttrs, content] of matches) {
+              const tspan = document.createElementNS(svgNS, 'tspan');
+              for (const attrMatch of rawAttrs.matchAll(TSPAN_ATTR_REGEX)) {
+                const attrName = attrMatch[1].toLowerCase();
+                const attrVal = attrMatch[2] !== undefined ? attrMatch[2] : attrMatch[3];
+                if (ALLOWED_TSPAN_ATTRS.has(attrName)) {
+                  tspan.setAttribute(attrName, attrVal);
+                }
+              }
+              tspan.textContent = content;
+              hex.textNode.appendChild(tspan);
+            }
+          } else {
+            hex.textNode.textContent = text;
           }
         } else {
           hex.textNode.textContent = text;
@@ -596,7 +611,7 @@ const HexGrid = {
 
   // 6.5. HexGrid.setNoteData(id, degree, octave) -> updates text and stores OSC metadata
   setNoteData(id, degree, octave) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex) {
       hex.text = degree.toString();
       hex.noteDegree = parseInt(degree);
@@ -608,7 +623,7 @@ const HexGrid = {
   },
 
   getNoteOctave(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     return hex ? hex.noteOctave : undefined;
   },
 
@@ -675,7 +690,7 @@ const HexGrid = {
 
   // 8. HexGrid.getHexByWilsonCoords(startId, stepsX, stepsY)
   getHexByWilsonCoords(startId, stepsX, stepsY) {
-    const startHex = this._getHexById(startId);
+    const startHex = this.getHexById(startId);
     if (!startHex) {
       console.error(`[HexGrid] getHexByWilsonCoords: startId ${startId} not found.`);
       return null;
@@ -691,12 +706,12 @@ const HexGrid = {
   },
 
   getText(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     return hex && hex.textNode ? hex.textNode.textContent : '';
   },
 
   clearText(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex) {
       hex.text = '';
       hex.noteDegree = undefined;
@@ -708,7 +723,7 @@ const HexGrid = {
   },
 
   setHexColor(id, color) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex && hex.polygon) {
       hex.bgColor = color;
       hex.polygon.setAttribute('fill', color);
@@ -716,7 +731,7 @@ const HexGrid = {
   },
 
   getHexColor(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex && hex.polygon) {
       return hex.polygon.getAttribute('fill');
     }
@@ -733,7 +748,7 @@ const HexGrid = {
   },
 
   highlightHex(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex && hex.polygon) {
       hex.polygon.setAttribute('stroke', '#ffff00');
       hex.polygon.setAttribute('stroke-width', '3');
@@ -741,7 +756,7 @@ const HexGrid = {
   },
 
   removeHighlightHex(id) {
-    const hex = this._getHexById(id);
+    const hex = this.getHexById(id);
     if (hex && hex.polygon) {
       hex.polygon.setAttribute('stroke', this.config.strokeColor);
       hex.polygon.setAttribute('stroke-width', this.config.strokeWidth.toString());

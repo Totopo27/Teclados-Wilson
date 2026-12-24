@@ -288,4 +288,95 @@ describe('HexGrid Lifecycle & Microtonal Kinematics Tests', () => {
         assert.ok(midiCalls.some(c => c.event === 'controlchange' && c.note === 123 && c.velocity === 0));
         assert.ok(midiCalls.some(c => c.event === 'panic' && c.note === 0 && c.velocity === 0));
     });
+
+    test('setText builds safe tspan nodes without calling DOMParser and strips disallowed tags/attrs', () => {
+        const container = document.getElementById('grid-container');
+        HexGrid.config.cols = 3;
+        HexGrid.config.rows = 3;
+        HexGrid.config.totalCells = 9;
+        HexGrid.generate();
+        HexGrid.render(container);
+
+        const hex = HexGrid.hexagons[0];
+        const origDOMParser = global.DOMParser;
+        let domParserCalled = false;
+        global.DOMParser = class {
+            constructor() {
+                domParserCalled = true;
+            }
+        };
+
+        try {
+            HexGrid.setText(
+                hex.id,
+                '<tspan x="0" dy="-0.3em" font-size="0.6em" font-weight="bold" fill="#a0a0ff" opacity="0.8" onclick="alert(1)">3/2</tspan>' +
+                '<script>alert(1)</script><img src="x" onload="alert(1)">' +
+                '<tspan x="0" dy="1.4em">25</tspan>'
+            );
+        } finally {
+            global.DOMParser = origDOMParser;
+        }
+
+        assert.equal(domParserCalled, false, 'DOMParser should not be called in setText');
+        assert.equal(hex.textNode.children.length, 2);
+        const first = hex.textNode.children[0];
+        const second = hex.textNode.children[1];
+        assert.equal(first.tagName.toLowerCase(), 'tspan');
+        assert.equal(first.getAttribute('x'), '0');
+        assert.equal(first.getAttribute('dy'), '-0.3em');
+        assert.equal(first.getAttribute('font-size'), '0.6em');
+        assert.equal(first.getAttribute('font-weight'), 'bold');
+        assert.equal(first.getAttribute('fill'), '#a0a0ff');
+        assert.equal(first.getAttribute('opacity'), '0.8');
+        assert.equal(first.getAttribute('onclick'), null);
+        assert.equal(first.textContent, '3/2');
+        assert.equal(second.tagName.toLowerCase(), 'tspan');
+        assert.equal(second.textContent, '25');
+        assert.equal(hex.textNode.querySelector('script'), null);
+        assert.equal(hex.textNode.querySelector('img'), null);
+    });
+
+    test('hover layer reuses a single polygon element across mouseenter and mouseleave', () => {
+        const container = document.getElementById('grid-container');
+        HexGrid.config.cols = 3;
+        HexGrid.config.rows = 3;
+        HexGrid.config.totalCells = 9;
+        HexGrid.generate();
+        HexGrid.render(container);
+
+        const hoverLayer = container.querySelector('#hover-layer');
+        assert.ok(hoverLayer);
+        const initialPoly = hoverLayer.querySelector('polygon');
+        assert.ok(initialPoly, 'hoverLayer should contain a pre-created reusable polygon');
+        assert.equal(initialPoly.style.display, 'none');
+
+        const hex0 = HexGrid.hexagons[0];
+        const hex1 = HexGrid.hexagons[1];
+
+        hex0.polygon.dispatchEvent(new window.Event('mouseenter'));
+        assert.equal(hoverLayer.children.length, 1);
+        assert.equal(hoverLayer.firstElementChild, initialPoly);
+        assert.notEqual(initialPoly.style.display, 'none');
+        const transform0 = initialPoly.getAttribute('transform');
+
+        hex0.polygon.dispatchEvent(new window.Event('mouseleave'));
+        assert.equal(initialPoly.style.display, 'none');
+
+        hex1.polygon.dispatchEvent(new window.Event('mouseenter'));
+        assert.equal(hoverLayer.children.length, 1);
+        assert.equal(hoverLayer.firstElementChild, initialPoly);
+        assert.notEqual(initialPoly.style.display, 'none');
+        assert.notEqual(initialPoly.getAttribute('transform'), transform0);
+    });
+
+    test('getHexById returns the indexed hexagon in O(1)', () => {
+        HexGrid.config.cols = 4;
+        HexGrid.config.rows = 4;
+        HexGrid.config.totalCells = 16;
+        HexGrid.generate();
+
+        assert.equal(typeof HexGrid.getHexById, 'function');
+        assert.equal(HexGrid.getHexById('hex-2-3'), HexGrid.hexById.get('hex-2-3'));
+        assert.equal(HexGrid.getHexById('hex-99-99'), null);
+    });
 });

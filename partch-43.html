@@ -345,7 +345,7 @@
 
   <script type="module">
     import HexGrid from './hexgrid.js';
-    import { initPartchModule, splitStates, renderPartchKeyboard, PARTCH_DEGREES, activeHighlightSet } from './partch.js';
+    import { initPartchModule, splitStates, renderPartchKeyboard, updatePartchHighlightsOnly, PARTCH_DEGREES, activeHighlightSet } from './partch.js';
     import { PARTCH_COLLECTIONS } from './partch-collections.js';
 
     // Initialize the module
@@ -397,7 +397,7 @@
                           
       activeHighlightSet.length = 0; // clear array
       activeHighlightSet.push(...set); // add new items
-      renderPartchKeyboard();
+      updatePartchHighlightsOnly();
     });
 
     document.getElementById("btn-clear-highlight").addEventListener("click", () => {
@@ -412,7 +412,7 @@
         setSelect.disabled = true;
       }
       
-      renderPartchKeyboard();
+      updatePartchHighlightsOnly();
     });
 
     const structureSelect = document.getElementById("collection-structure-select");
